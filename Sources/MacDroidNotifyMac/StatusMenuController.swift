@@ -2,7 +2,6 @@ import AppKit
 
 final class StatusMenuController: NSObject {
     var onShowPairing: (() -> Void)?
-    var onSendClipboard: (() -> Void)?
     var onCheckNotifications: (() -> Void)?
     var onSendTestNotification: (() -> Void)?
     var onChangePort: (() -> Void)?
@@ -43,10 +42,6 @@ final class StatusMenuController: NSObject {
         loginItemMenuItem.target = self
         menu.addItem(loginItemMenuItem)
 
-        let clipboardItem = NSMenuItem(title: "Mac 클립보드를 Android로 보내기", action: #selector(sendClipboard), keyEquivalent: "c")
-        clipboardItem.target = self
-        menu.addItem(clipboardItem)
-
         let notificationStatusItem = NSMenuItem(title: "Mac 알림 상태 확인", action: #selector(checkNotifications), keyEquivalent: "n")
         notificationStatusItem.target = self
         menu.addItem(notificationStatusItem)
@@ -74,10 +69,6 @@ final class StatusMenuController: NSObject {
 
     @objc private func showPairing() {
         onShowPairing?()
-    }
-
-    @objc private func sendClipboard() {
-        onSendClipboard?()
     }
 
     @objc private func checkNotifications() {

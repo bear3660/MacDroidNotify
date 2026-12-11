@@ -6,7 +6,6 @@ import Security
 protocol TcpNotificationServerDelegate: AnyObject {
     func serverDidUpdateStatus(_ status: String)
     func serverDidReceiveNotification(_ payload: NotificationPayload)
-    func serverDidReceiveClipboardText(_ text: String)
     func serverDidAuthenticateDevice(deviceName: String)
 }
 
@@ -20,7 +19,6 @@ final class TcpNotificationServer {
     private let queue = DispatchQueue(label: "dev.svrx.macdroidnotify.server")
     private var listener: NWListener?
     private var activeSession: ClientSession?
-    private var pendingClipboardQueue = PendingClipboardQueue()
 
     init(port: UInt16, token: Data, tlsIdentity: SecIdentity, bonjourRecord: BonjourTXTRecord) {
         self.port = port
@@ -62,15 +60,6 @@ final class TcpNotificationServer {
         listener.start(queue: queue)
     }
 
-    func sendClipboardToAndroid(_ payload: ClipboardPayload) {
-        pendingClipboardQueue.enqueue(payload)
-        if activeSession?.isAuthenticated != true {
-            delegate?.serverDidUpdateStatus("Android 연결 후 클립보드를 전송합니다.")
-            return
-        }
-        sendPendingClipboard()
-    }
-
     func stop() {
         activeSession?.cancel()
         activeSession = nil
@@ -87,27 +76,11 @@ final class TcpNotificationServer {
         session.onNotification = { [weak self] payload in
             self?.delegate?.serverDidReceiveNotification(payload)
         }
-        session.onClipboard = { [weak self] text in
-            self?.delegate?.serverDidReceiveClipboardText(text)
-        }
         session.onAuthenticated = { [weak self] deviceName in
-            guard let self else { return }
-            self.delegate?.serverDidAuthenticateDevice(deviceName: deviceName)
-            self.sendPendingClipboard()
+            self?.delegate?.serverDidAuthenticateDevice(deviceName: deviceName)
         }
         activeSession = session
         session.start(queue: queue)
-    }
-
-    private func sendPendingClipboard() {
-        guard let activeSession else { return }
-        guard let payload = pendingClipboardQueue.take() else { return }
-
-        do {
-            try activeSession.send(.clipboardToAndroid(payload))
-        } catch {
-            pendingClipboardQueue.enqueue(payload)
-        }
     }
 }
 
@@ -128,7 +101,6 @@ enum TcpNotificationServerError: LocalizedError {
 private final class ClientSession {
     var onStatus: ((String) -> Void)?
     var onNotification: ((NotificationPayload) -> Void)?
-    var onClipboard: ((String) -> Void)?
     var onAuthenticated: ((String) -> Void)?
 
     private let connection: NWConnection
@@ -233,8 +205,6 @@ private final class ClientSession {
         switch message {
         case let .notificationPosted(payload):
             onNotification?(payload.limited())
-        case let .clipboardToMac(payload):
-            onClipboard?(try payload.validated().text)
         case let .ping(payload):
             try send(.pong(PongPayload(id: payload.id, timestampMillis: currentTimeMillis())))
         default:

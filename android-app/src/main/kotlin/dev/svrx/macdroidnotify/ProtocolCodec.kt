@@ -9,7 +9,6 @@ object ProtocolConstants {
     const val VERSION = 2
 }
 private const val MAX_NOTIFICATION_CHARS = 512
-private const val MAX_CLIPBOARD_BYTES = 32 * 1024
 
 data class NotificationPayload(
     val id: String,
@@ -30,7 +29,6 @@ data class Challenge(val protocolVersion: Int, val nonce: String)
 sealed class ServerMessage {
     data class Challenge(val nonce: String) : ServerMessage()
     data class PairingAccepted(val macName: String, val timestampMillis: Long) : ServerMessage()
-    data class ClipboardToAndroid(val text: String) : ServerMessage()
     data class Ping(val id: String, val timestampMillis: Long) : ServerMessage()
     data class Pong(val id: String, val timestampMillis: Long) : ServerMessage()
     data object Unknown : ServerMessage()
@@ -57,15 +55,6 @@ object ProtocolCodec {
             .put("title", limited.title)
             .put("text", limited.text)
             .put("timestampMillis", limited.timestampMillis)
-            .toString()
-    }
-
-    fun clipboardToMac(text: String, timestampMillis: Long): String {
-        requireClipboardText(text)
-        return JSONObject()
-            .put("type", "clipboard.toMac")
-            .put("text", text)
-            .put("timestampMillis", timestampMillis)
             .toString()
     }
 
@@ -102,7 +91,6 @@ object ProtocolCodec {
                 macName = json.optString("macName"),
                 timestampMillis = json.optLong("timestampMillis"),
             )
-            "clipboard.toAndroid" -> ServerMessage.ClipboardToAndroid(json.optString("text"))
             "ping" -> ServerMessage.Ping(
                 id = json.optString("id"),
                 timestampMillis = json.optLong("timestampMillis"),
@@ -112,12 +100,6 @@ object ProtocolCodec {
                 timestampMillis = json.optLong("timestampMillis"),
             )
             else -> ServerMessage.Unknown
-        }
-    }
-
-    fun requireClipboardText(text: String) {
-        require(text.toByteArray(Charsets.UTF_8).size <= MAX_CLIPBOARD_BYTES) {
-            "Clipboard text is larger than 32 KiB"
         }
     }
 

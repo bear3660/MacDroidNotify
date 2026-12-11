@@ -82,20 +82,3 @@ public struct PongPayload: Codable, Equatable, Sendable {
         self.timestampMillis = timestampMillis
     }
 }
-
-public struct ClipboardPayload: Codable, Equatable, Sendable {
-    public let text: String
-    public let timestampMillis: Int64
-
-    public init(text: String, timestampMillis: Int64) {
-        self.text = text
-        self.timestampMillis = timestampMillis
-    }
-
-    public func validated() throws -> ClipboardPayload {
-        guard text.data(using: .utf8)?.count ?? 0 <= ProtocolLimits.maxClipboardBytes else {
-            throw ProtocolError.clipboardTooLarge
-        }
-        return self
-    }
-}

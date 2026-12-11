@@ -1,151 +1,67 @@
-# MacDroid Notify
+# MacDroid Notify (Custom Fork)
 
-개인용 Android ↔ Mac 알림 및 클립보드 브리지입니다.
+로컬 Wi-Fi 환경에서 Android 알림을 macOS 알림 센터로 전달하는 개인용 경량 브리지입니다.  
+원본 프로젝트 [`sruinz/macdroidnotify`](https://github.com/sruinz/macdroidnotify) (`v0.2.3`, MIT License)를 기반으로 아래 사항을 커스텀한 포크 버전입니다.
 
-- 현재 버전: `0.2.3`
-- Android 앱 ID: `dev.svrx.macdroidnotify`
-- macOS 번들 ID: `dev.svrx.macdroidnotify.app`
-- 라이선스: MIT
+## 원본 대비 변경 사항
 
-## 기능
+- **클립보드 동기화 기능 완전 제거**
+  - macOS 메뉴 막대의 클립보드 전송 항목, Android 클립보드 전송 화면 및 빠른 설정 타일, 관련 통신 프로토콜을 모두 제거했습니다.
+- **알림 받을 앱 선택(허용 목록) 기능 추가**
+  - Android 앱 메인 화면의 `알림 받을 앱 선택` 메뉴에서 원하는 앱만 체크해 Mac으로 전송할 수 있습니다.
+  - 앱 이름·패키지명 검색, 전체 선택/해제, 선택된 앱 상단 정렬을 지원합니다.
 
-- Android 알림을 macOS 로컬 알림으로 표시합니다.
-- Mac 메뉴 막대에서 페어링 QR을 보여주고, Android 앱에서 QR 스캔으로 페어링 정보를 저장합니다.
-- 0.2.x 보안 페어링은 Mac 자체 TLS 인증서 fingerprint를 QR에 담아 저장합니다.
-- 같은 Wi-Fi에서 Mac IP나 포트가 바뀌어도 Bonjour/mDNS로 기존 Mac을 다시 찾습니다.
-- 첫 페어링 성공 후 Mac 로그인 시 자동 실행을 기본으로 켜고, 메뉴에서 끌 수 있습니다.
-- Android 앱을 다시 열면 이전에 켜둔 서비스가 자동으로 다시 연결을 시도하고, Android 앱의 옵션을 켜면 기기 재부팅 후에도 자동 시작합니다.
-- Android 앱은 Wi-Fi 연결일 때만 네트워크 재연결을 시도하고, 모바일 데이터에서는 시도하지 않습니다.
-- Mac에 연결할 수 없으면 재시도를 세 번만 하고 대기 상태로 들어갑니다. 이후 Android 알림, 클립보드 전송, 핑/테스트 같은 실제 작업이 생기면 다시 시도합니다.
-- Android 앱에서 연결 상태, 핑 RTT, 테스트 알림 전송 결과를 확인합니다.
-- Mac 메뉴 막대에서 Mac 텍스트 클립보드를 Android로 보냅니다.
-- Android 앱 또는 빠른 설정 타일에서 Android 텍스트 클립보드를 Mac으로 보냅니다.
-- 클립보드 전송 요청은 요청한 순간의 텍스트를 기준으로 대기하며, 연결이 끊겨 있으면 마지막 요청 한 개만 연결 복구 후 전송합니다.
-- 같은 Wi-Fi 안에서 TLS가 적용된 TCP NDJSON 프로토콜과 랜덤 페어링 토큰을 사용합니다.
+## 다운로드 및 설치 (Releases 이용)
 
-## 하지 않는 것
+직접 빌드하지 않고 [Releases](../../releases) 페이지에서 미리 빌드된 파일을 내려받아 바로 설치할 수 있습니다.
 
-- ADB를 사용하지 않습니다.
-- 화면 공유를 하지 않습니다.
-- 클라우드 서버를 거치지 않습니다.
-- 빠른 답장이나 알림 해제 동기화를 하지 않습니다.
-- Android 클립보드를 백그라운드에서 자동 감시하지 않습니다.
-
-## 사용 준비
-
-- Mac과 Android 기기는 같은 Wi-Fi에 있어야 합니다.
-- Mac에서는 MacDroid Notify 앱을 실행해 메뉴 막대 아이콘을 띄웁니다.
-- Android에서는 MacDroid Notify 앱을 설치하고 알림 표시 권한을 허용합니다.
-- Android 알림을 Mac으로 보내려면 Android 설정에서 `MacDroid Notify`의 알림 접근 권한을 허용해야 합니다.
-- 안정적인 연결을 원하면 Android 배터리 설정에서 이 앱을 제한하지 않도록 설정합니다.
-- 0.1.0에서 업데이트했다면 0.2.x 보안 QR로 한 번 다시 페어링해야 합니다.
+1. **macOS (`MacDroidNotify-mac-0.2.3.zip`)**
+   - 압축을 풀어 `MacDroid Notify.app`을 `/Applications`(응용 프로그램) 폴더로 옮긴 뒤 실행합니다.
+   - 공증되지 않은 개인 빌드이므로 처음 실행 시 보안 경고가 뜨면 **시스템 설정 → 개인정보 보호 및 보안**에서 `확인 없이 열기`를 허용하세요.
+2. **Android (`MacDroidNotify-android-0.2.3.apk`)**
+   - APK 파일을 스마트폰으로 옮겨 설치합니다. (`출처를 알 수 없는 앱 설치` 허용 필요)
+   - 기존 공식 버전이 설치되어 있다면 서명 키가 다르므로 먼저 삭제한 뒤 설치하세요.
 
 ## 사용 방법
 
+> Mac과 Android 기기가 **같은 Wi-Fi(동일 로컬 네트워크)**에 연결되어 있어야 합니다.
+
 1. Mac 메뉴 막대에서 `페어링 QR 보기`를 엽니다.
-2. Android 앱에서 `QR로 페어링`을 누르고 Mac의 QR을 스캔합니다.
-3. Android 앱에서 `서비스 시작`을 누릅니다.
-4. 상태가 `연결됨`으로 바뀌는지 확인합니다.
-5. `핑 테스트`로 연결 상태를 확인합니다.
-6. `테스트 알림 보내기`로 Mac 알림 표시가 되는지 확인합니다.
-7. 이후 Android에 도착한 알림이 Mac 알림 센터에 표시됩니다.
+2. Android 앱에서 `QR로 페어링`을 눌러 Mac의 QR을 스캔합니다.
+3. Android 앱에서 `알림 접근 설정 열기`를 눌러 `MacDroid Notify` 권한을 허용합니다.
+4. Android 앱에서 `알림 받을 앱 선택`을 열어 `선택한 앱의 알림만 Mac으로 보내기`를 켜고 원하는 앱을 체크합니다.
+5. `서비스 시작`을 누르고 상태가 `연결됨`으로 바뀌면 `핑 테스트`와 `테스트 알림 보내기`로 동작을 확인합니다.
+6. 백그라운드 끊김을 줄이려면 Android **설정 → 애플리케이션 → MacDroid Notify → 배터리**를 **제한 없음**으로 설정하세요.
 
-현재 0.2.3는 개인 사용을 기준으로 만든 초기 버전입니다. 범용 스토어 배포는 제공하지 않습니다.
+## 주요 기능
 
-## 소스에서 직접 빌드
+- 같은 Wi-Fi 안에서 TLS(자체 서명 인증서 + QR SHA-256 fingerprint pinning)와 HMAC 토큰 인증을 사용하는 로컬 TCP NDJSON 통신
+- Bonjour/mDNS 자동 탐색으로 Mac IP나 포트가 바뀌어도 자동 재연결
+- Mac 로그인 시 자동 실행 및 Android 재부팅 후 자동 시작 지원
+- 클라우드 서버, ADB, 화면 공유, 클립보드 감시 없음
 
-릴리즈에 첨부된 바이너리 대신 직접 APK와 Mac 앱을 만들 수 있습니다. 빌드는 macOS에서 실행하는 것을 기준으로 합니다.
+## 소스에서 직접 빌드 (macOS 기준)
 
 필요한 도구:
-
-- Swift 빌드와 `actool` 실행이 가능한 Xcode
-- JDK 17
+- Swift 빌드 도구 (Xcode 또는 Command Line Tools)
+- JDK 17 (`brew install openjdk@17`)
 - `curl`, `unzip`
 
-Xcode를 처음 설치한 환경에서 `actool`이 초기화 오류를 내면 한 번만 다음 명령을 실행합니다.
-
-```sh
-xcodebuild -runFirstLaunch
-```
-
-처음 한 번 Android CLI SDK를 준비합니다. Homebrew로 설치한 OpenJDK를 사용한다면 다음처럼 실행할 수 있습니다.
-
-```sh
-JAVA_HOME=/opt/homebrew/opt/openjdk scripts/setup-android-sdk.sh
-```
-
-그다음 Android APK와 Mac 앱을 한 번에 빌드합니다.
-
-```sh
-JAVA_HOME=/opt/homebrew/opt/openjdk scripts/package-test-builds.sh
-```
-
-빌드 결과:
-
-```text
-artifacts/test-builds/
-├── android/
-│   └── MacDroidNotify-debug.apk
-└── mac/
-    └── MacDroid Notify.app
-```
-
-이 빌드는 개인 사용과 직접 테스트를 위한 debug APK 및 ad-hoc 서명 Mac 앱을 만듭니다. APK 설치 시 Android의 `출처를 알 수 없는 앱` 경고가 나올 수 있고, Mac 앱은 공증된 배포 앱이 아닙니다.
-
-GitHub Release에 올리기 쉬운 파일명으로 APK와 Mac 앱 zip을 모으려면 다음을 실행합니다.
-
-```sh
-JAVA_HOME=/opt/homebrew/opt/openjdk scripts/prepare-release-binaries.sh
-```
-
-결과는 `artifacts/release-binaries/`에 생성됩니다.
-
-```text
-MacDroidNotify-android-0.2.3.apk
-MacDroidNotify-mac-0.2.3.zip
-SHA256SUMS.txt
-```
-
-## Android 상시 알림
-
-Android foreground service는 실행 중인 동안 상태 알림이 필요합니다. 이 알림을 완전히 숨기면 시스템이 더 큰 백그라운드 실행 경고를 표시할 수 있으므로, 앱은 `조용한 연결 상태` 알림 채널을 사용해 소리, 진동, 배지를 끄고 낮은 중요도로 표시합니다.
-
-Android 앱의 `상시 알림 설정` 버튼에서 이 채널 설정을 바로 열 수 있습니다. One UI에서 더 줄이고 싶다면 해당 채널을 무음/최소화로 두면 됩니다.
-
-## Android 자동 시작
-
-Android 앱에서 `기기 재부팅 후 자동 시작`을 체크하고 페어링 정보가 유지되어 있으면, 기기 재부팅 후 MacDroid Notify가 자동으로 foreground service를 다시 시작합니다. `서비스 시작/서비스 중지`는 현재 연결을 켜고 끄는 버튼이고, 재부팅 후 자동 시작 여부는 이 체크박스가 따로 제어합니다.
-
-재부팅 자동 시작은 마지막 상태가 `서비스 시작`일 때만 동작합니다. `서비스 중지`를 누른 상태에서는 Android 알림이 들어와도 서비스를 다시 시작하지 않습니다.
-
-자동 시작은 Android의 `BOOT_COMPLETED`와 앱 업데이트 후 `MY_PACKAGE_REPLACED` 이벤트에서 동작합니다. 제조사 배터리 관리가 강하면 재부팅 직후 시작이 늦거나 막힐 수 있으므로, 안정적으로 쓰려면 배터리 설정에서 이 앱을 제한하지 않도록 두는 것이 좋습니다.
-
-## 네트워크 제한
-
-Wi-Fi가 꺼져 있거나 모바일 데이터만 사용 중일 때는 mDNS 탐색과 Mac TCP 연결을 시도하지 않고 `Wi-Fi 대기 중` 상태를 유지합니다. 이 앱은 공인 주소나 클라우드 릴레이를 사용하지 않기 때문에 외부 인터넷만 있을 때는 Mac에 연결될 수 없습니다.
-
-## 클립보드 사용
-
-- Mac → Android: Mac에서 텍스트를 복사한 뒤 메뉴 막대의 `Mac 클립보드를 Android로 보내기`를 누르고, Android에 뜬 `Mac 클립보드 수신됨` 알림을 탭합니다.
-- Android → Mac: Android 앱의 `Android 클립보드를 Mac으로 보내기` 버튼을 누르거나 빠른 설정 타일을 추가해 사용합니다. 앱이 화면 포커스를 얻은 뒤 클립보드를 읽고, 자동 읽기가 막히면 열린 입력칸에 붙여넣은 뒤 보냅니다.
-- Android 10 이상은 포커스 없는 앱의 클립보드 읽기를 제한하므로, 클립보드 자동 감시는 하지 않습니다.
-
-## 연결 확인
-
-- Mac의 QR 창에는 현재 Mac 리스너 상태와 페어링 URL이 함께 표시됩니다.
-- Mac 메뉴의 `포트 변경...`에서 리스너 포트를 바꿀 수 있습니다. 포트를 바꾸면 QR과 mDNS 광고 포트가 함께 바뀌며, Android는 가능한 경우 mDNS로 새 포트를 자동 탐색합니다.
-- Mac 메뉴의 `로그인 시 자동 실행`에서 로그인 항목 상태를 켜거나 끌 수 있습니다.
-- Mac 메뉴의 `Mac 알림 상태 확인`은 macOS 알림 권한, 배너/소리/알림 센터 설정, 실행 번들 경로를 보여줍니다.
-- Mac 메뉴의 `Mac 테스트 알림 보내기`는 Android 없이 macOS 알림 표시만 따로 검증합니다.
-- Android는 `hello`를 보낸 직후가 아니라 Mac의 `pairing.accepted`를 받은 뒤에만 `연결됨`으로 표시합니다.
-- `핑 테스트`는 payload가 있는 `ping`/`pong` 메시지로 왕복 시간을 표시합니다.
-- `테스트 알림 보내기`는 실제 알림 미러링과 같은 `notification.posted` 경로를 사용합니다.
-- Android와 Mac의 `디버그 로그 복사`는 최근 서비스/네트워크 이벤트와 상태를 복사합니다. 페어링 토큰은 원문 대신 마스킹되어 포함됩니다.
-
-## 보안 메모
-
-이 앱은 개인용 같은 Wi-Fi 환경을 전제로 합니다. 0.2.x 보안 페어링은 Mac 자체 서명 인증서와 QR에 포함된 SHA-256 fingerprint pinning으로 TLS 연결을 검증하고, TLS 연결 뒤에 페어링 토큰 HMAC 인증을 한 번 더 수행합니다. 공인 CA 인증서나 클라우드 서버는 사용하지 않습니다.
+1. 최초 1회 Android CLI SDK 준비:
+   ```sh
+   JAVA_HOME=/opt/homebrew/opt/openjdk@17 scripts/setup-android-sdk.sh
+   ```
+2. Mac 앱 및 Android APK 빌드:
+   ```sh
+   swift build
+   JAVA_HOME=/opt/homebrew/opt/openjdk@17 scripts/package-test-builds.sh
+   ```
+3. GitHub Releases 업로드용 바이너리(`apk`, `zip`, `SHA256SUMS.txt`) 패키징:
+   ```sh
+   scripts/prepare-release-binaries.sh --skip-build
+   ```
+   결과물은 `artifacts/release-binaries/` 폴더에 생성됩니다.
 
 ## 라이선스
 
-MIT 라이선스를 사용합니다. 자세한 내용은 `LICENSE` 파일을 확인하세요.
+MIT 라이선스를 따릅니다. 원저작자 저작권 표기가 포함된 `LICENSE` 파일을 참고하세요.

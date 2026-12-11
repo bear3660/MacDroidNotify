@@ -31,28 +31,6 @@ import Testing
     #expect(payload.text.count == 512)
 }
 
-@Test func clipboardPayloadRejectsTextLargerThan32KiB() throws {
-    let ok = ClipboardPayload(text: String(repeating: "x", count: 32 * 1024), timestampMillis: 1)
-    let tooLarge = ClipboardPayload(text: String(repeating: "x", count: 32 * 1024 + 1), timestampMillis: 1)
-
-    #expect(try ok.validated().text.count == 32 * 1024)
-    #expect(throws: ProtocolError.clipboardTooLarge) {
-        try tooLarge.validated()
-    }
-}
-
-@Test func pendingClipboardQueueKeepsOnlyLatestExplicitRequest() {
-    var queue = PendingClipboardQueue()
-
-    #expect(queue.take() == nil)
-
-    queue.enqueue(ClipboardPayload(text: "first", timestampMillis: 1))
-    queue.enqueue(ClipboardPayload(text: "second", timestampMillis: 2))
-
-    #expect(queue.take()?.text == "second")
-    #expect(queue.take() == nil)
-}
-
 @Test func ndjsonCodecRoundTripsNotificationMessage() throws {
     let message = WireMessage.notificationPosted(NotificationPayload(
         id: "id",

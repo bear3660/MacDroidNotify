@@ -15,6 +15,8 @@ data class PairingConfig(
     val tlsFingerprint: String = "",
     val serviceEnabled: Boolean = false,
     val autoStartEnabled: Boolean = false,
+    val appFilterEnabled: Boolean = false,
+    val allowedPackages: Set<String> = emptySet(),
 ) {
     fun isComplete(): Boolean =
         host.isNotBlank() &&
@@ -97,6 +99,8 @@ class AppConfig(context: Context) {
             tlsFingerprint = prefs.getString("tls_fingerprint", "").orEmpty(),
             serviceEnabled = prefs.getBoolean("service_enabled", false),
             autoStartEnabled = prefs.getBoolean("auto_start_enabled", false),
+            appFilterEnabled = prefs.getBoolean("app_filter_enabled", false),
+            allowedPackages = prefs.getStringSet("allowed_packages", emptySet())?.toSet().orEmpty(),
         )
     }
 
@@ -127,5 +131,13 @@ class AppConfig(context: Context) {
 
     fun setAutoStartEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("auto_start_enabled", enabled).apply()
+    }
+
+    fun setAppFilterEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("app_filter_enabled", enabled).apply()
+    }
+
+    fun setAllowedPackages(packages: Set<String>) {
+        prefs.edit().putStringSet("allowed_packages", packages.toSet()).apply()
     }
 }

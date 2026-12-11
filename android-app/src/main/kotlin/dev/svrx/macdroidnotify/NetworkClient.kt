@@ -21,7 +21,6 @@ class NetworkClient(
     interface Listener {
         fun onConnected(macName: String)
         fun onDisconnected(reason: String)
-        fun onClipboardFromMac(text: String)
         fun onPong(id: String, rttMillis: Long)
         fun onDebugLog(message: String) {}
     }
@@ -73,10 +72,6 @@ class NetworkClient(
         return sendLine(ProtocolCodec.notificationPosted(payload))
     }
 
-    fun sendClipboard(text: String): Boolean {
-        return sendLine(ProtocolCodec.clipboardToMac(text, System.currentTimeMillis()))
-    }
-
     fun sendPing(id: String): Boolean {
         val timestamp = System.currentTimeMillis()
         pingSentAtMillis[id] = timestamp
@@ -112,7 +107,6 @@ class NetworkClient(
                         listener.onDebugLog("network pairing accepted mac=${message.macName}")
                         listener.onConnected(message.macName)
                     }
-                    is ServerMessage.ClipboardToAndroid -> listener.onClipboardFromMac(message.text)
                     is ServerMessage.Ping -> sendLine(
                         ProtocolCodec.pong(message.id, System.currentTimeMillis()),
                     )

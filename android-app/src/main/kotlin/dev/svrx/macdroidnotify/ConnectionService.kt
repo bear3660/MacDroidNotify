@@ -13,9 +13,9 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
-import android.os.Looper
 import android.widget.Toast
 
 class ConnectionService : Service(), NetworkClient.Listener {
@@ -88,10 +88,6 @@ class ConnectionService : Service(), NetworkClient.Listener {
             ACTION_START -> {
                 reconnectSchedule.wake()
                 ensureClient()
-            }
-            ACTION_SEND_CLIPBOARD -> {
-                wakeForOutboundWork()
-                intent.getStringExtra(EXTRA_TEXT)?.let { sendClipboard(it) }
             }
             ACTION_SEND_NOTIFICATION -> {
                 wakeForOutboundWork()
@@ -185,14 +181,6 @@ class ConnectionService : Service(), NetworkClient.Listener {
         )
         clearHealthPing()
         handler.post { requestReconnect("disconnect") }
-    }
-
-    override fun onClipboardFromMac(text: String) {
-        debugLogStore.append("service clipboard from mac textLen=${text.length}")
-        showMacClipboardNotification(text)
-        handler.post {
-            Toast.makeText(this, "Mac 클립보드를 받았습니다. 알림을 탭해 적용하세요.", Toast.LENGTH_SHORT).show()
-        }
     }
 
     override fun onPong(id: String, rttMillis: Long) {
@@ -358,18 +346,6 @@ class ConnectionService : Service(), NetworkClient.Listener {
         }
     }
 
-    private fun sendClipboard(text: String) {
-        try {
-            ProtocolCodec.requireClipboardText(text)
-            outboundWorkQueue.enqueue(OutboundWork.Clipboard(text))
-            flushOutboundWork()
-        } catch (error: IllegalArgumentException) {
-            handler.post {
-                Toast.makeText(this, error.message ?: "클립보드가 너무 큽니다.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     private fun sendNotification(payload: NotificationPayload) {
         debugLogStore.append(
             "service notification requested package=${payload.packageName} app=${payload.appName} " +
@@ -432,15 +408,6 @@ class ConnectionService : Service(), NetworkClient.Listener {
 
     private fun dispatchOutboundWork(work: OutboundWork): Boolean {
         return when (work) {
-            is OutboundWork.Clipboard -> {
-                val sent = client?.sendClipboard(work.text) == true
-                if (sent) {
-                    handler.post {
-                        Toast.makeText(this, "클립보드를 Mac으로 보냈습니다.", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                sent
-            }
             is OutboundWork.Notification -> {
                 val sent = client?.sendNotification(work.payload) == true
                 if (sent) {
@@ -507,38 +474,6 @@ class ConnectionService : Service(), NetworkClient.Listener {
         }
     }
 
-    private fun showMacClipboardNotification(text: String) {
-        ensureClipboardNotificationChannel(this)
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            CLIPBOARD_NOTIFICATION_ID,
-            ApplyClipboardActivity.intent(this, text),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CLIPBOARD_CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-        @Suppress("DEPRECATION")
-        builder.setPriority(Notification.PRIORITY_LOW)
-
-        val notification = builder
-            .setSmallIcon(R.drawable.ic_stat_macdroid)
-            .setContentTitle("Mac 클립보드 수신됨")
-            .setContentText("탭하면 Android 클립보드에 넣습니다.")
-            .setStyle(Notification.BigTextStyle().bigText("탭하면 Android 클립보드에 넣습니다."))
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setShowWhen(false)
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
-
-        getSystemService(NotificationManager::class.java).notify(CLIPBOARD_NOTIFICATION_ID, notification)
-    }
-
     private fun foregroundNotification(snapshot: ConnectionStatusSnapshot): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, CHANNEL_ID)
@@ -595,9 +530,7 @@ class ConnectionService : Service(), NetworkClient.Listener {
 
     companion object {
         const val CHANNEL_ID = "connection_quiet_v2"
-        private const val CLIPBOARD_CHANNEL_ID = "clipboard_actions"
         private const val NOTIFICATION_ID = 1001
-        private const val CLIPBOARD_NOTIFICATION_ID = 1002
         private const val RECONNECT_DELAY_MS = 5_000L
         private const val MAX_RECONNECT_DELAY_MS = 30_000L
         private const val HEALTH_INTERVAL_MS = 10_000L
@@ -605,11 +538,9 @@ class ConnectionService : Service(), NetworkClient.Listener {
 
         const val ACTION_START = "dev.svrx.macdroidnotify.START"
         const val ACTION_STOP = "dev.svrx.macdroidnotify.STOP"
-        const val ACTION_SEND_CLIPBOARD = "dev.svrx.macdroidnotify.SEND_CLIPBOARD"
         const val ACTION_SEND_NOTIFICATION = "dev.svrx.macdroidnotify.SEND_NOTIFICATION"
         const val ACTION_SEND_PING = "dev.svrx.macdroidnotify.SEND_PING"
         const val ACTION_SEND_TEST_NOTIFICATION = "dev.svrx.macdroidnotify.SEND_TEST_NOTIFICATION"
-        const val EXTRA_TEXT = "text"
         private const val EXTRA_NOTIFICATION_ID = "notification_id"
         private const val EXTRA_NOTIFICATION_PACKAGE = "notification_package"
         private const val EXTRA_NOTIFICATION_APP = "notification_app"
@@ -634,22 +565,6 @@ class ConnectionService : Service(), NetworkClient.Listener {
             manager.createNotificationChannel(channel)
         }
 
-        fun ensureClipboardNotificationChannel(context: Context) {
-            if (Build.VERSION.SDK_INT < 26) return
-            val manager = context.getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                CLIPBOARD_CHANNEL_ID,
-                "클립보드 작업",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "Mac에서 받은 클립보드를 Android에 적용하기 위한 알림입니다."
-                setShowBadge(false)
-                enableVibration(false)
-                setSound(null, null)
-            }
-            manager.createNotificationChannel(channel)
-        }
-
         fun start(context: Context) {
             AppConfig(context).setServiceEnabled(true)
             val intent = Intent(context, ConnectionService::class.java).setAction(ACTION_START)
@@ -665,17 +580,16 @@ class ConnectionService : Service(), NetworkClient.Listener {
             context.startService(Intent(context, ConnectionService::class.java).setAction(ACTION_STOP))
         }
 
-        fun sendClipboard(context: Context, text: String) {
-            val intent = Intent(context, ConnectionService::class.java)
-                .setAction(ACTION_SEND_CLIPBOARD)
-                .putExtra(EXTRA_TEXT, text)
-            context.startService(intent)
-        }
-
         fun sendNotification(context: Context, payload: NotificationPayload) {
             val config = AppConfig(context).load()
-            if (!NotificationMirrorPolicy.shouldForwardNotification(config.serviceEnabled)) {
-                DebugLogStore(context).append("listener ignored service disabled package=${payload.packageName}")
+            if (!NotificationMirrorPolicy.shouldForwardNotification(
+                    serviceEnabled = config.serviceEnabled,
+                    packageName = payload.packageName,
+                    appFilterEnabled = config.appFilterEnabled,
+                    allowedPackages = config.allowedPackages,
+                )
+            ) {
+                DebugLogStore(context).append("listener ignored policy package=${payload.packageName}")
                 return
             }
             val intent = Intent(context, ConnectionService::class.java)

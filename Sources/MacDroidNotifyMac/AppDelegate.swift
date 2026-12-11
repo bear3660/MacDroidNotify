@@ -40,7 +40,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
 
         let menu = StatusMenuController()
         menu.onShowPairing = { [weak self] in self?.showPairingInfo() }
-        menu.onSendClipboard = { [weak self] in self?.sendMacClipboardToAndroid() }
         menu.onCheckNotifications = { [weak self] in self?.showNotificationStatus() }
         menu.onSendTestNotification = { [weak self] in self?.sendMacTestNotification() }
         menu.onChangePort = { [weak self] in self?.showPortEditor() }
@@ -106,15 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
         }
     }
 
-    func serverDidReceiveClipboardText(_ text: String) {
-        debugLogStore.append("clipboard received textLen=\(text.count)")
-        DispatchQueue.main.async { [weak self] in
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-            self?.menu?.updateStatus("클립보드 수신됨")
-        }
-    }
-
     func serverDidAuthenticateDevice(deviceName: String) {
         debugLogStore.append("device authenticated name=\(deviceName)")
         DispatchQueue.main.async { [weak self] in
@@ -136,24 +126,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
             qrImage: qrImage,
             status: menu?.currentStatus ?? "알 수 없음"
         )
-    }
-
-    private func sendMacClipboardToAndroid() {
-        guard let text = currentMacClipboardText() else {
-            showError("Mac 클립보드에 텍스트가 없습니다.\n\n\(macClipboardDebugDescription())")
-            return
-        }
-
-        let payload = ClipboardPayload(text: text, timestampMillis: currentTimeMillis())
-        do {
-            let validated = try payload.validated()
-            server?.sendClipboardToAndroid(validated)
-            menu?.updateStatus("클립보드 전송됨")
-        } catch ProtocolError.clipboardTooLarge {
-            showError("클립보드 텍스트가 32 KiB보다 큽니다.")
-        } catch {
-            showError("클립보드를 보내지 못했습니다: \(error.localizedDescription)")
-        }
     }
 
     private func showPortEditor() {
@@ -187,46 +159,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
         pairingWindowController?.close()
         startServer(port: newPort)
         showInfo("포트를 \(newPort)번으로 변경했습니다.\n\nAndroid 앱에서 새 QR로 다시 페어링하세요.")
-    }
-
-    private func currentMacClipboardText() -> String? {
-        let pasteboard = NSPasteboard.general
-        if let text = pasteboard.string(forType: .string), isSendableClipboardText(text) {
-            return text
-        }
-        if let text = pasteboard.string(forType: .URL), isSendableClipboardText(text) {
-            return text
-        }
-        if let text = pasteboard.string(forType: .fileURL), isSendableClipboardText(text) {
-            return text
-        }
-
-        let objects = pasteboard.readObjects(forClasses: [NSString.self, NSURL.self], options: nil) ?? []
-        for object in objects {
-            if let text = object as? String, isSendableClipboardText(text) {
-                return text
-            }
-            if let text = object as? NSString, isSendableClipboardText(text as String) {
-                return text as String
-            }
-            if let url = object as? URL {
-                let text = url.absoluteString
-                if isSendableClipboardText(text) {
-                    return text
-                }
-            }
-        }
-
-        return nil
-    }
-
-    private func isSendableClipboardText(_ text: String) -> Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private func macClipboardDebugDescription() -> String {
-        let types = NSPasteboard.general.types?.map(\.rawValue).joined(separator: "\n- ") ?? "없음"
-        return "클립보드 타입:\n- \(types)"
     }
 
     private func showNotificationStatus() {
@@ -419,9 +351,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         alert.runModal()
-    }
-
-    private func currentTimeMillis() -> Int64 {
-        Int64(Date().timeIntervalSince1970 * 1000)
     }
 }

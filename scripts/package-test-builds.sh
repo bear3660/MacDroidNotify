@@ -56,14 +56,18 @@ cp "$MAC_EXECUTABLE" "$MAC_APP_DEST/Contents/MacOS/MacDroidNotifyMac"
 chmod +x "$MAC_APP_DEST/Contents/MacOS/MacDroidNotifyMac"
 CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-/private/tmp/macdroid-clang-cache}" \
 swift "$ROOT_DIR/scripts/render-mac-icon.swift" "$MAC_APP_DEST/Contents/Resources/MacDroidNotify.icns" "$MAC_ASSET_CATALOG/AppIcon.appiconset"
-xcrun actool \
-  --compile "$MAC_APP_DEST/Contents/Resources" \
-  --platform macosx \
-  --target-device mac \
-  --minimum-deployment-target 15.0 \
-  --app-icon AppIcon \
-  --output-partial-info-plist "$MAC_ASSET_INFO" \
-  "$MAC_ASSET_CATALOG" >/dev/null
+if xcrun --find actool >/dev/null 2>&1; then
+  xcrun actool \
+    --compile "$MAC_APP_DEST/Contents/Resources" \
+    --platform macosx \
+    --target-device mac \
+    --minimum-deployment-target 15.0 \
+    --app-icon AppIcon \
+    --output-partial-info-plist "$MAC_ASSET_INFO" \
+    "$MAC_ASSET_CATALOG" >/dev/null
+else
+  echo "actool not found; skipping Assets.car compilation (using .icns icon)." >&2
+fi
 rm -rf "$MAC_ASSET_CATALOG" "$MAC_ASSET_INFO"
 
 cat > "$MAC_APP_DEST/Contents/Info.plist" <<'EOF'

@@ -7,14 +7,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.math.BigInteger
+import java.net.Socket
 import java.security.Principal
 import java.security.PublicKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
-import java.net.Socket
-import java.util.concurrent.atomic.AtomicReference
 import java.util.Base64
 import java.util.Date
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import javax.security.auth.x500.X500Principal
@@ -52,36 +52,6 @@ class ProtocolCodecTest {
 
         assertEquals(512, payload.title.length)
         assertEquals(512, payload.text.length)
-    }
-
-    @Test
-    fun clipboardRejectsTextOver32KiB() {
-        val tooLarge = "x".repeat(32 * 1024 + 1)
-
-        assertThrows(IllegalArgumentException::class.java) {
-            ProtocolCodec.clipboardToMac(tooLarge, 1)
-        }
-    }
-
-    @Test
-    fun clipboardTextTreatsBlankValuesAsEmpty() {
-        assertEquals(null, ClipboardText.sendableText(null))
-        assertEquals(null, ClipboardText.sendableText(""))
-        assertEquals(null, ClipboardText.sendableText("   \n\t"))
-    }
-
-    @Test
-    fun clipboardTextKeepsNonBlankTextUntrimmed() {
-        assertEquals("  hello\n", ClipboardText.sendableText("  hello\n"))
-    }
-
-    @Test
-    fun decodesClipboardToAndroidMessage() {
-        val message = ProtocolCodec.decodeServerMessage(
-            """{"type":"clipboard.toAndroid","text":"hello"}""",
-        )
-
-        assertEquals(ServerMessage.ClipboardToAndroid("hello"), message)
     }
 
     @Test
@@ -265,7 +235,6 @@ class ProtocolCodecTest {
             object : NetworkClient.Listener {
                 override fun onConnected(macName: String) = Unit
                 override fun onDisconnected(reason: String) = Unit
-                override fun onClipboardFromMac(text: String) = Unit
                 override fun onPong(id: String, rttMillis: Long) = Unit
             },
         )
@@ -339,7 +308,7 @@ class ProtocolCodecTest {
             )
         }
 
-        queue.enqueue(OutboundWork.Clipboard("first"))
+        queue.enqueue(OutboundWork.Ping("first"))
         queue.enqueue(notification("same-id"))
         queue.enqueue(notification("same-id"))
         queue.enqueue(notification("new-id"))
@@ -349,18 +318,6 @@ class ProtocolCodecTest {
         assertEquals("text-same-id", ((queue.dequeue() as OutboundWork.Notification).payload).text)
         assertEquals("new-id", ((queue.dequeue() as OutboundWork.Notification).payload).id)
         assertEquals("extra-id", ((queue.dequeue() as OutboundWork.Notification).payload).id)
-        assertEquals(null, queue.dequeue())
-    }
-
-    @Test
-    fun outboundWorkQueueKeepsOnlyLatestExplicitClipboardRequest() {
-        val queue = OutboundWorkQueue()
-
-        queue.enqueue(OutboundWork.Clipboard("old"))
-        queue.enqueue(OutboundWork.Clipboard("new"))
-
-        assertEquals(1, queue.size)
-        assertEquals("new", (queue.dequeue() as OutboundWork.Clipboard).text)
         assertEquals(null, queue.dequeue())
     }
 
@@ -414,9 +371,27 @@ class ProtocolCodecTest {
     }
 
     @Test
-    fun mirrorPolicyDoesNotRestartStoppedService() {
+    fun mirrorPolicyRespectsServiceAndAppFilter() {
         assertEquals(true, NotificationMirrorPolicy.shouldForwardNotification(serviceEnabled = true))
         assertEquals(false, NotificationMirrorPolicy.shouldForwardNotification(serviceEnabled = false))
+        assertEquals(
+            true,
+            NotificationMirrorPolicy.shouldForwardNotification(
+                serviceEnabled = true,
+                packageName = "com.kakao.talk",
+                appFilterEnabled = true,
+                allowedPackages = setOf("com.kakao.talk"),
+            ),
+        )
+        assertEquals(
+            false,
+            NotificationMirrorPolicy.shouldForwardNotification(
+                serviceEnabled = true,
+                packageName = "com.other.app",
+                appFilterEnabled = true,
+                allowedPackages = setOf("com.kakao.talk"),
+            ),
+        )
     }
 
     @Test

@@ -157,6 +157,9 @@ class MainActivity : Activity() {
         root.addView(button("서비스 중지") { ConnectionService.stop(this) }, compactLayout())
         autoStartCheckBox = autoStartOption(saved)
         root.addView(autoStartCheckBox, compactLayout())
+        root.addView(button("알림 받을 앱 선택") {
+            startActivity(Intent(this, AppFilterActivity::class.java))
+        }, compactLayout())
         root.addView(button("핑 테스트") { ConnectionService.sendPing(this) }, compactLayout())
         root.addView(button("테스트 알림 보내기") { ConnectionService.sendTestNotification(this) }, compactLayout())
         root.addView(button("디버그 로그 복사") { copyDebugLog() }, compactLayout())
@@ -205,10 +208,6 @@ class MainActivity : Activity() {
         enableFocusScroll(tlsFingerprintInput)
         manualSection.addView(button("수동 입력 저장") { savePairing() }, compactLayout())
         root.addView(manualSection, compactLayout())
-
-        root.addView(button("Android 클립보드를 Mac으로 보내기") {
-            startActivity(Intent(this, SendClipboardActivity::class.java))
-        }, compactLayout())
 
         root.addView(text("One UI 설정에서 이 앱의 배터리 사용량을 제한 없음으로 두면 잠금 상태에서 더 안정적입니다.", 14f, TEXT_SECONDARY).apply {
             setPadding(0, 24, 0, 0)
@@ -350,7 +349,6 @@ class MainActivity : Activity() {
 
     private fun openConnectionNotificationSettings() {
         ConnectionService.ensureNotificationChannel(this)
-        ConnectionService.ensureClipboardNotificationChannel(this)
         val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, ConnectionService.CHANNEL_ID)
@@ -364,10 +362,15 @@ class MainActivity : Activity() {
         statusTitle.text = status.title
         statusDetail.text = status.description
         val notificationAccess = NotificationAccess.statusText(this)
-        pairingSummary.text = if (pairing.isComplete()) {
-            "페어링 정보: ${pairing.host}:${pairing.port}\nMac ID: ${pairing.macId}\n알림 접근: $notificationAccess\n재부팅 후 자동 시작: ${if (pairing.autoStartEnabled) "켜짐" else "꺼짐"}"
+        val filterSummary = if (pairing.appFilterEnabled) {
+            "${pairing.allowedPackages.size}개 앱 선택됨"
         } else {
-            "페어링 정보 없음\n알림 접근: $notificationAccess\n재부팅 후 자동 시작: ${if (pairing.autoStartEnabled) "켜짐" else "꺼짐"}"
+            "전체 앱"
+        }
+        pairingSummary.text = if (pairing.isComplete()) {
+            "페어링 정보: ${pairing.host}:${pairing.port}\nMac ID: ${pairing.macId}\n알림 접근: $notificationAccess\n알림 앱 필터: $filterSummary\n재부팅 후 자동 시작: ${if (pairing.autoStartEnabled) "켜짐" else "꺼짐"}"
+        } else {
+            "페어링 정보 없음\n알림 접근: $notificationAccess\n알림 앱 필터: $filterSummary\n재부팅 후 자동 시작: ${if (pairing.autoStartEnabled) "켜짐" else "꺼짐"}"
         }
     }
 

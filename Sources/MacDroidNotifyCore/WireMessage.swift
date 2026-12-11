@@ -5,8 +5,6 @@ public enum WireMessage: Equatable, Sendable {
     case hello(HelloPayload)
     case pairingAccepted(PairingAcceptedPayload)
     case notificationPosted(NotificationPayload)
-    case clipboardToMac(ClipboardPayload)
-    case clipboardToAndroid(ClipboardPayload)
     case ping(PingPayload)
     case pong(PongPayload)
 }
@@ -58,16 +56,6 @@ extension WireMessage: Codable {
                 text: try container.decode(String.self, forKey: .text),
                 timestampMillis: try container.decode(Int64.self, forKey: .timestampMillis)
             ))
-        case "clipboard.toMac":
-            self = .clipboardToMac(ClipboardPayload(
-                text: try container.decode(String.self, forKey: .text),
-                timestampMillis: try container.decode(Int64.self, forKey: .timestampMillis)
-            ))
-        case "clipboard.toAndroid":
-            self = .clipboardToAndroid(ClipboardPayload(
-                text: try container.decode(String.self, forKey: .text),
-                timestampMillis: try container.decode(Int64.self, forKey: .timestampMillis)
-            ))
         case "ping":
             self = .ping(PingPayload(
                 id: try container.decode(String.self, forKey: .id),
@@ -109,16 +97,6 @@ extension WireMessage: Codable {
             try container.encode(limited.title, forKey: .title)
             try container.encode(limited.text, forKey: .text)
             try container.encode(limited.timestampMillis, forKey: .timestampMillis)
-        case let .clipboardToMac(payload):
-            let validated = try payload.validated()
-            try container.encode("clipboard.toMac", forKey: .type)
-            try container.encode(validated.text, forKey: .text)
-            try container.encode(validated.timestampMillis, forKey: .timestampMillis)
-        case let .clipboardToAndroid(payload):
-            let validated = try payload.validated()
-            try container.encode("clipboard.toAndroid", forKey: .type)
-            try container.encode(validated.text, forKey: .text)
-            try container.encode(validated.timestampMillis, forKey: .timestampMillis)
         case let .ping(payload):
             try container.encode("ping", forKey: .type)
             try container.encode(payload.id, forKey: .id)

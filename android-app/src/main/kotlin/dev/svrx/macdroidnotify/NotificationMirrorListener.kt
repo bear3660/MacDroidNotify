@@ -44,6 +44,10 @@ class NotificationMirrorListener : NotificationListenerService() {
 
     private fun extractPayloadResult(sbn: StatusBarNotification): ExtractionResult {
         if (sbn.packageName == packageName) return ExtractionResult.Rejected("self")
+        val config = AppConfig(applicationContext).load()
+        if (config.appFilterEnabled && !config.allowedPackages.contains(sbn.packageName)) {
+            return ExtractionResult.Rejected("filtered")
+        }
         if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) {
             return ExtractionResult.Rejected("ongoing")
         }
