@@ -67,6 +67,26 @@ import Testing
     #expect(try NDJSONCodec.decode(try NDJSONCodec.encode(pong)) == pong)
 }
 
+@Test func ndjsonCodecRoundTripsNotificationRemovedMessage() throws {
+    let message = WireMessage.notificationRemoved(NotificationRemovedPayload(
+        id: "notif-1",
+        timestampMillis: 123
+    ))
+
+    let line = try NDJSONCodec.encode(message)
+    let decoded = try NDJSONCodec.decode(line)
+
+    #expect(decoded == message)
+}
+
+@Test func deduplicatorAllowsIdAgainAfterForget() {
+    let deduplicator = NotificationDeduplicator(windowSeconds: 30)
+
+    #expect(deduplicator.shouldAccept(id: "same", now: 100))
+    deduplicator.forget(id: "same")
+    #expect(deduplicator.shouldAccept(id: "same", now: 105))
+}
+
 @Test func deduplicatorRejectsRecentlySeenNotificationIDs() {
     let deduplicator = NotificationDeduplicator(windowSeconds: 30)
 

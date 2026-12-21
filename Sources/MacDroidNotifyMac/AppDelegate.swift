@@ -105,6 +105,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
         }
     }
 
+    func serverDidRemoveNotification(id: String) {
+        debugLogStore.append("notification removed id=\(id)")
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            deduplicator.forget(id: id)
+            presenter.remove(id: id)
+        }
+    }
+
     func serverDidAuthenticateDevice(deviceName: String) {
         debugLogStore.append("device authenticated name=\(deviceName)")
         DispatchQueue.main.async { [weak self] in

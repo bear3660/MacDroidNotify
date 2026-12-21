@@ -89,6 +89,25 @@ class ProtocolCodecTest {
     }
 
     @Test
+    fun encodesNotificationRemovedPayload() {
+        val json = JSONObject(ProtocolCodec.notificationRemoved("notif-1", 42))
+        assertEquals("notification.removed", json.getString("type"))
+        assertEquals("notif-1", json.getString("id"))
+        assertEquals(42, json.getLong("timestampMillis"))
+    }
+
+    @Test
+    fun outboundWorkQueueRemovesPendingNotificationWhenDismissed() {
+        val queue = OutboundWorkQueue()
+        val payload = NotificationPayload("n-1", "pkg", "App", "t", "b", 1)
+        queue.enqueue(OutboundWork.Notification(payload))
+        queue.enqueue(OutboundWork.RemoveNotification("n-1"))
+
+        assertEquals(1, queue.size)
+        assertEquals(OutboundWork.RemoveNotification("n-1"), queue.dequeue())
+    }
+
+    @Test
     fun encodesAndDecodesPingAndPongPayloads() {
         val pingJson = JSONObject(ProtocolCodec.ping("ping-1", 10))
         val pongJson = JSONObject(ProtocolCodec.pong("ping-1", 20))

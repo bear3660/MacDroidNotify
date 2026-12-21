@@ -72,6 +72,10 @@ class NetworkClient(
         return sendLine(ProtocolCodec.notificationPosted(payload))
     }
 
+    fun sendNotificationRemoved(id: String): Boolean {
+        return sendLine(ProtocolCodec.notificationRemoved(id, System.currentTimeMillis()))
+    }
+
     fun sendPing(id: String): Boolean {
         val timestamp = System.currentTimeMillis()
         pingSentAtMillis[id] = timestamp

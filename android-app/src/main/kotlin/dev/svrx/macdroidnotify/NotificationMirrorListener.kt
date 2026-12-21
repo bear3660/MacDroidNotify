@@ -38,6 +38,19 @@ class NotificationMirrorListener : NotificationListenerService() {
         }
     }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.packageName == packageName) return
+        if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        val config = AppConfig(applicationContext).load()
+        if (config.appFilterEnabled && !config.allowedPackages.contains(sbn.packageName)) return
+        log("listener removed package=${sbn.packageName} id=${sbn.key}")
+        try {
+            ConnectionService.removeNotification(this, sbn.key)
+        } catch (error: Exception) {
+            log("listener remove send failed ${error.javaClass.simpleName}: ${error.message}")
+        }
+    }
+
     internal fun extractPayload(sbn: StatusBarNotification): NotificationPayload? {
         return (extractPayloadResult(sbn) as? ExtractionResult.Accepted)?.payload
     }

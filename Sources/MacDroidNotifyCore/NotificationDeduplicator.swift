@@ -17,6 +17,10 @@ public final class NotificationDeduplicator {
         return true
     }
 
+    public func forget(id: String) {
+        seenAt.removeValue(forKey: id)
+    }
+
     private func prune(now: TimeInterval) {
         seenAt = seenAt.filter { now - $0.value <= windowSeconds }
     }

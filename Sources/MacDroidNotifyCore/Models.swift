@@ -82,3 +82,13 @@ public struct PongPayload: Codable, Equatable, Sendable {
         self.timestampMillis = timestampMillis
     }
 }
+
+public struct NotificationRemovedPayload: Codable, Equatable, Sendable {
+    public let id: String
+    public let timestampMillis: Int64
+
+    public init(id: String, timestampMillis: Int64) {
+        self.id = id
+        self.timestampMillis = timestampMillis
+    }
+}

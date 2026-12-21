@@ -93,6 +93,10 @@ class ConnectionService : Service(), NetworkClient.Listener {
                 wakeForOutboundWork()
                 notificationFromIntent(intent)?.let { sendNotification(it) }
             }
+            ACTION_REMOVE_NOTIFICATION -> {
+                wakeForOutboundWork()
+                intent.getStringExtra(EXTRA_NOTIFICATION_ID)?.let { removeNotification(it) }
+            }
             ACTION_SEND_PING -> {
                 wakeForOutboundWork()
                 sendPing()
@@ -355,6 +359,12 @@ class ConnectionService : Service(), NetworkClient.Listener {
         flushOutboundWork()
     }
 
+    private fun removeNotification(id: String) {
+        debugLogStore.append("service notification remove requested id=$id client=${clientState()}")
+        outboundWorkQueue.enqueue(OutboundWork.RemoveNotification(id))
+        flushOutboundWork()
+    }
+
     private fun sendPing() {
         val id = "ping-${System.currentTimeMillis()}"
         debugLogStore.append("service ping requested id=$id client=${clientState()}")
@@ -412,6 +422,13 @@ class ConnectionService : Service(), NetworkClient.Listener {
                 val sent = client?.sendNotification(work.payload) == true
                 if (sent) {
                     debugLogStore.append("service notification sent package=${work.payload.packageName}")
+                }
+                sent
+            }
+            is OutboundWork.RemoveNotification -> {
+                val sent = client?.sendNotificationRemoved(work.id) == true
+                if (sent) {
+                    debugLogStore.append("service notification removed sent id=${work.id}")
                 }
                 sent
             }
@@ -539,6 +556,7 @@ class ConnectionService : Service(), NetworkClient.Listener {
         const val ACTION_START = "dev.svrx.macdroidnotify.START"
         const val ACTION_STOP = "dev.svrx.macdroidnotify.STOP"
         const val ACTION_SEND_NOTIFICATION = "dev.svrx.macdroidnotify.SEND_NOTIFICATION"
+        const val ACTION_REMOVE_NOTIFICATION = "dev.svrx.macdroidnotify.REMOVE_NOTIFICATION"
         const val ACTION_SEND_PING = "dev.svrx.macdroidnotify.SEND_PING"
         const val ACTION_SEND_TEST_NOTIFICATION = "dev.svrx.macdroidnotify.SEND_TEST_NOTIFICATION"
         private const val EXTRA_NOTIFICATION_ID = "notification_id"
@@ -600,6 +618,21 @@ class ConnectionService : Service(), NetworkClient.Listener {
                 .putExtra(EXTRA_NOTIFICATION_TITLE, payload.title)
                 .putExtra(EXTRA_NOTIFICATION_TEXT, payload.text)
                 .putExtra(EXTRA_NOTIFICATION_TIMESTAMP, payload.timestampMillis)
+            if (Build.VERSION.SDK_INT >= 26) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun removeNotification(context: Context, id: String) {
+            val config = AppConfig(context).load()
+            if (!NotificationMirrorPolicy.shouldForwardNotification(config.serviceEnabled)) {
+                return
+            }
+            val intent = Intent(context, ConnectionService::class.java)
+                .setAction(ACTION_REMOVE_NOTIFICATION)
+                .putExtra(EXTRA_NOTIFICATION_ID, id)
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(intent)
             } else {

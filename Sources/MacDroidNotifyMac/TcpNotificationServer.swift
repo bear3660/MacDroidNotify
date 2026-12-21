@@ -6,6 +6,7 @@ import Security
 protocol TcpNotificationServerDelegate: AnyObject {
     func serverDidUpdateStatus(_ status: String)
     func serverDidReceiveNotification(_ payload: NotificationPayload)
+    func serverDidRemoveNotification(id: String)
     func serverDidAuthenticateDevice(deviceName: String)
 }
 
@@ -76,6 +77,9 @@ final class TcpNotificationServer {
         session.onNotification = { [weak self] payload in
             self?.delegate?.serverDidReceiveNotification(payload)
         }
+        session.onNotificationRemoved = { [weak self] id in
+            self?.delegate?.serverDidRemoveNotification(id: id)
+        }
         session.onAuthenticated = { [weak self] deviceName in
             self?.delegate?.serverDidAuthenticateDevice(deviceName: deviceName)
         }
@@ -101,6 +105,7 @@ enum TcpNotificationServerError: LocalizedError {
 private final class ClientSession {
     var onStatus: ((String) -> Void)?
     var onNotification: ((NotificationPayload) -> Void)?
+    var onNotificationRemoved: ((String) -> Void)?
     var onAuthenticated: ((String) -> Void)?
 
     private let connection: NWConnection
@@ -205,6 +210,8 @@ private final class ClientSession {
         switch message {
         case let .notificationPosted(payload):
             onNotification?(payload.limited())
+        case let .notificationRemoved(payload):
+            onNotificationRemoved?(payload.id)
         case let .ping(payload):
             try send(.pong(PongPayload(id: payload.id, timestampMillis: currentTimeMillis())))
         default:

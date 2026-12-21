@@ -58,6 +58,14 @@ object ProtocolCodec {
             .toString()
     }
 
+    fun notificationRemoved(id: String, timestampMillis: Long): String {
+        return JSONObject()
+            .put("type", "notification.removed")
+            .put("id", id)
+            .put("timestampMillis", timestampMillis)
+            .toString()
+    }
+
     fun ping(id: String, timestampMillis: Long): String {
         return JSONObject()
             .put("type", "ping")

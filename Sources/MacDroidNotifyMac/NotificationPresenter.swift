@@ -3,7 +3,7 @@ import MacDroidNotifyCore
 import UserNotifications
 
 final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
-    private static let androidThreadIdentifier = "dev.svrx.macdroidnotify.android"
+    private static let androidThreadIdentifierPrefix = "dev.svrx.macdroidnotify.android."
 
     private let center = UNUserNotificationCenter.current()
 
@@ -22,7 +22,8 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
         content.subtitle = payload.appName
         content.body = payload.text
         content.sound = .default
-        content.threadIdentifier = Self.androidThreadIdentifier
+        let threadSuffix = payload.packageName.isEmpty ? "default" : payload.packageName
+        content.threadIdentifier = "\(Self.androidThreadIdentifierPrefix)\(threadSuffix)"
 
         let request = UNNotificationRequest(
             identifier: "android-\(payload.id)",
@@ -36,6 +37,12 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
                 completion?(.success(()))
             }
         }
+    }
+
+    func remove(id: String) {
+        let identifier = "android-\(id)"
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
     }
 
     func presentLocalTest(completion: ((Result<Void, Error>) -> Void)? = nil) {

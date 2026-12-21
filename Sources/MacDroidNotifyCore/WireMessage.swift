@@ -5,6 +5,7 @@ public enum WireMessage: Equatable, Sendable {
     case hello(HelloPayload)
     case pairingAccepted(PairingAcceptedPayload)
     case notificationPosted(NotificationPayload)
+    case notificationRemoved(NotificationRemovedPayload)
     case ping(PingPayload)
     case pong(PongPayload)
 }
@@ -56,6 +57,11 @@ extension WireMessage: Codable {
                 text: try container.decode(String.self, forKey: .text),
                 timestampMillis: try container.decode(Int64.self, forKey: .timestampMillis)
             ))
+        case "notification.removed":
+            self = .notificationRemoved(NotificationRemovedPayload(
+                id: try container.decode(String.self, forKey: .id),
+                timestampMillis: try container.decode(Int64.self, forKey: .timestampMillis)
+            ))
         case "ping":
             self = .ping(PingPayload(
                 id: try container.decode(String.self, forKey: .id),
@@ -97,6 +103,10 @@ extension WireMessage: Codable {
             try container.encode(limited.title, forKey: .title)
             try container.encode(limited.text, forKey: .text)
             try container.encode(limited.timestampMillis, forKey: .timestampMillis)
+        case let .notificationRemoved(payload):
+            try container.encode("notification.removed", forKey: .type)
+            try container.encode(payload.id, forKey: .id)
+            try container.encode(payload.timestampMillis, forKey: .timestampMillis)
         case let .ping(payload):
             try container.encode("ping", forKey: .type)
             try container.encode(payload.id, forKey: .id)
