@@ -207,6 +207,13 @@ class ConnectionService : Service(), NetworkClient.Listener {
         }
     }
 
+    override fun onNotificationRemovedFromMac(id: String) {
+        debugLogStore.append("service notification remove from mac id=$id")
+        handler.post {
+            NotificationMirrorListener.cancelFromMac(this, id)
+        }
+    }
+
     override fun onDebugLog(message: String) {
         debugLogStore.append(message)
     }

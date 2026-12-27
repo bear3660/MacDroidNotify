@@ -4,19 +4,37 @@ import UserNotifications
 
 final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     private static let androidThreadIdentifierPrefix = "dev.svrx.macdroidnotify.android."
+    private static let androidCategoryIdentifier = "dev.svrx.macdroidnotify.android.category"
+    private static let androidIdentifierPrefix = "android-"
+    private static let dismissPollIntervalSeconds: TimeInterval = 2.5
+    private static let deliveredGracePeriodSeconds: TimeInterval = 2.5
+
+    var onNotificationDismissed: ((String) -> Void)?
 
     private let center = UNUserNotificationCenter.current()
+    private var activeAndroidIds: Set<String> = []
+    private var presentedAt: [String: Date] = [:]
+    private var dismissPollTimer: Timer?
 
     override init() {
         super.init()
         center.delegate = self
+        registerCategories()
+    }
+
+    deinit {
+        dismissPollTimer?.invalidate()
     }
 
     func requestAuthorization() {
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    func present(payload: NotificationPayload, completion: ((Result<Void, Error>) -> Void)? = nil) {
+    func present(
+        payload: NotificationPayload,
+        trackDismissal: Bool = true,
+        completion: ((Result<Void, Error>) -> Void)? = nil
+    ) {
         let content = UNMutableNotificationContent()
         content.title = payload.title.isEmpty ? payload.appName : payload.title
         content.subtitle = payload.appName
@@ -24,14 +42,29 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
         content.sound = .default
         let threadSuffix = payload.packageName.isEmpty ? "default" : payload.packageName
         content.threadIdentifier = "\(Self.androidThreadIdentifierPrefix)\(threadSuffix)"
+        if trackDismissal {
+            content.categoryIdentifier = Self.androidCategoryIdentifier
+        }
+
+        let identifier = "\(Self.androidIdentifierPrefix)\(payload.id)"
+        if trackDismissal {
+            DispatchQueue.main.async { [weak self] in
+                self?.trackActive(id: payload.id)
+            }
+        }
 
         let request = UNNotificationRequest(
-            identifier: "android-\(payload.id)",
+            identifier: identifier,
             content: content,
             trigger: nil
         )
-        center.add(request) { error in
+        center.add(request) { [weak self] error in
             if let error {
+                if trackDismissal {
+                    DispatchQueue.main.async {
+                        self?.untrackActive(id: payload.id)
+                    }
+                }
                 completion?(.failure(error))
             } else {
                 completion?(.success(()))
@@ -40,7 +73,10 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func remove(id: String) {
-        let identifier = "android-\(id)"
+        DispatchQueue.main.async { [weak self] in
+            self?.untrackActive(id: id)
+        }
+        let identifier = "\(Self.androidIdentifierPrefix)\(id)"
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
     }
@@ -55,6 +91,7 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
                 text: "MacDroid Notify가 macOS 알림을 표시할 수 있는지 확인합니다.",
                 timestampMillis: Int64(Date().timeIntervalSince1970 * 1000)
             ),
+            trackDismissal: false,
             completion: completion
         )
     }
@@ -78,6 +115,101 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        guard response.actionIdentifier == UNNotificationDismissActionIdentifier else { return }
+        let identifier = response.notification.request.identifier
+        await MainActor.run {
+            self.handleDismissedIdentifier(identifier)
+        }
+    }
+
+    private func registerCategories() {
+        let category = UNNotificationCategory(
+            identifier: Self.androidCategoryIdentifier,
+            actions: [],
+            intentIdentifiers: [],
+            options: [.customDismissAction]
+        )
+        center.setNotificationCategories([category])
+    }
+
+    private func trackActive(id: String) {
+        activeAndroidIds.insert(id)
+        presentedAt[id] = Date()
+        ensurePollTimerRunning()
+    }
+
+    private func untrackActive(id: String) {
+        activeAndroidIds.remove(id)
+        presentedAt.removeValue(forKey: id)
+        stopPollTimerIfIdle()
+    }
+
+    private func handleDismissedIdentifier(_ identifier: String) {
+        guard identifier.hasPrefix(Self.androidIdentifierPrefix) else { return }
+        let rawId = String(identifier.dropFirst(Self.androidIdentifierPrefix.count))
+        guard activeAndroidIds.remove(rawId) != nil else { return }
+        presentedAt.removeValue(forKey: rawId)
+        stopPollTimerIfIdle()
+        onNotificationDismissed?(rawId)
+    }
+
+    private func ensurePollTimerRunning() {
+        guard dismissPollTimer == nil else { return }
+        let timer = Timer(
+            timeInterval: Self.dismissPollIntervalSeconds,
+            repeats: true
+        ) { [weak self] _ in
+            self?.checkDeliveredNotifications()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dismissPollTimer = timer
+    }
+
+    private func stopPollTimerIfIdle() {
+        guard activeAndroidIds.isEmpty else { return }
+        dismissPollTimer?.invalidate()
+        dismissPollTimer = nil
+    }
+
+    private func checkDeliveredNotifications() {
+        guard !activeAndroidIds.isEmpty else {
+            stopPollTimerIfIdle()
+            return
+        }
+        center.getDeliveredNotifications { [weak self] delivered in
+            let deliveredIds = Set(
+                delivered.compactMap { notification -> String? in
+                    let identifier = notification.request.identifier
+                    guard identifier.hasPrefix(Self.androidIdentifierPrefix) else { return nil }
+                    return String(identifier.dropFirst(Self.androidIdentifierPrefix.count))
+                }
+            )
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let now = Date()
+                var dismissedIds: [String] = []
+                for id in self.activeAndroidIds {
+                    if deliveredIds.contains(id) { continue }
+                    if let addedAt = self.presentedAt[id],
+                       now.timeIntervalSince(addedAt) < Self.deliveredGracePeriodSeconds {
+                        continue
+                    }
+                    dismissedIds.append(id)
+                }
+                for id in dismissedIds {
+                    self.activeAndroidIds.remove(id)
+                    self.presentedAt.removeValue(forKey: id)
+                    self.onNotificationDismissed?(id)
+                }
+                self.stopPollTimerIfIdle()
+            }
+        }
     }
 }
 

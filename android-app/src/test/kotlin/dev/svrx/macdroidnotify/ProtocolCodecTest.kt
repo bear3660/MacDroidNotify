@@ -89,6 +89,14 @@ class ProtocolCodecTest {
     }
 
     @Test
+    fun decodesNotificationRemovedMessage() {
+        val message = ProtocolCodec.decodeServerMessage(
+            """{"type":"notification.removed","id":"notif-1","timestampMillis":42}""",
+        )
+        assertEquals(ServerMessage.NotificationRemoved("notif-1", 42), message)
+    }
+
+    @Test
     fun encodesNotificationRemovedPayload() {
         val json = JSONObject(ProtocolCodec.notificationRemoved("notif-1", 42))
         assertEquals("notification.removed", json.getString("type"))

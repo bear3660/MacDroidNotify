@@ -22,6 +22,7 @@ class NetworkClient(
         fun onConnected(macName: String)
         fun onDisconnected(reason: String)
         fun onPong(id: String, rttMillis: Long)
+        fun onNotificationRemovedFromMac(id: String) {}
         fun onDebugLog(message: String) {}
     }
 
@@ -110,6 +111,11 @@ class NetworkClient(
                     is ServerMessage.PairingAccepted -> {
                         listener.onDebugLog("network pairing accepted mac=${message.macName}")
                         listener.onConnected(message.macName)
+                    }
+                    is ServerMessage.NotificationRemoved -> {
+                        if (message.id.isNotBlank()) {
+                            listener.onNotificationRemovedFromMac(message.id)
+                        }
                     }
                     is ServerMessage.Ping -> sendLine(
                         ProtocolCodec.pong(message.id, System.currentTimeMillis()),

@@ -20,6 +20,8 @@ final class TcpNotificationServer {
     private let queue = DispatchQueue(label: "dev.svrx.macdroidnotify.server")
     private var listener: NWListener?
     private var activeSession: ClientSession?
+    private var pendingRemovals: [NotificationRemovedPayload] = []
+    private let maxPendingRemovals = 50
 
     init(port: UInt16, token: Data, tlsIdentity: SecIdentity, bonjourRecord: BonjourTXTRecord) {
         self.port = port
@@ -61,6 +63,25 @@ final class TcpNotificationServer {
         listener.start(queue: queue)
     }
 
+    func sendNotificationRemoved(id: String) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            let payload = NotificationRemovedPayload(
+                id: id,
+                timestampMillis: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+            guard let activeSession, activeSession.isAuthenticated else {
+                self.enqueuePendingRemoval(payload)
+                return
+            }
+            do {
+                try activeSession.send(.notificationRemoved(payload))
+            } catch {
+                self.enqueuePendingRemoval(payload)
+            }
+        }
+    }
+
     func stop() {
         activeSession?.cancel()
         activeSession = nil
@@ -81,10 +102,33 @@ final class TcpNotificationServer {
             self?.delegate?.serverDidRemoveNotification(id: id)
         }
         session.onAuthenticated = { [weak self] deviceName in
-            self?.delegate?.serverDidAuthenticateDevice(deviceName: deviceName)
+            guard let self else { return }
+            self.delegate?.serverDidAuthenticateDevice(deviceName: deviceName)
+            self.flushPendingRemovals()
         }
         activeSession = session
         session.start(queue: queue)
+    }
+
+    private func enqueuePendingRemoval(_ payload: NotificationRemovedPayload) {
+        pendingRemovals.removeAll { $0.id == payload.id }
+        while pendingRemovals.count >= maxPendingRemovals {
+            pendingRemovals.removeFirst()
+        }
+        pendingRemovals.append(payload)
+    }
+
+    private func flushPendingRemovals() {
+        guard let activeSession, activeSession.isAuthenticated else { return }
+        while !pendingRemovals.isEmpty {
+            let next = pendingRemovals[0]
+            do {
+                try activeSession.send(.notificationRemoved(next))
+                pendingRemovals.removeFirst()
+            } catch {
+                break
+            }
+        }
     }
 }
 
@@ -199,11 +243,11 @@ private final class ClientSession {
         authenticated = true
         isAuthenticated = true
         onStatus?("Android 연결됨: \(payload.deviceName)")
-        onAuthenticated?(payload.deviceName)
         try send(.pairingAccepted(PairingAcceptedPayload(
             macName: Host.current().localizedName ?? "Mac",
             timestampMillis: currentTimeMillis()
         )))
+        onAuthenticated?(payload.deviceName)
     }
 
     private func handleAuthenticated(_ message: WireMessage) throws {

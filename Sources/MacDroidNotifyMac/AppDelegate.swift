@@ -29,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TcpNotificationServerD
         macId = macIdentityStore.loadOrCreateMacId()
         port = portStore.loadPort()
         installApplicationIcon()
+        presenter.onNotificationDismissed = { [weak self] id in
+            guard let self else { return }
+            self.debugLogStore.append("mac notification dismissed id=\(id)")
+            self.deduplicator.forget(id: id)
+            self.server?.sendNotificationRemoved(id: id)
+        }
         presenter.requestAuthorization()
         do {
             tlsIdentity = try tlsIdentityStore.loadOrCreateIdentity(macId: macId)

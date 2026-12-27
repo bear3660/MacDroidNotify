@@ -29,6 +29,7 @@ data class Challenge(val protocolVersion: Int, val nonce: String)
 sealed class ServerMessage {
     data class Challenge(val nonce: String) : ServerMessage()
     data class PairingAccepted(val macName: String, val timestampMillis: Long) : ServerMessage()
+    data class NotificationRemoved(val id: String, val timestampMillis: Long) : ServerMessage()
     data class Ping(val id: String, val timestampMillis: Long) : ServerMessage()
     data class Pong(val id: String, val timestampMillis: Long) : ServerMessage()
     data object Unknown : ServerMessage()
@@ -97,6 +98,10 @@ object ProtocolCodec {
             "challenge" -> ServerMessage.Challenge(json.optString("nonce"))
             "pairing.accepted" -> ServerMessage.PairingAccepted(
                 macName = json.optString("macName"),
+                timestampMillis = json.optLong("timestampMillis"),
+            )
+            "notification.removed" -> ServerMessage.NotificationRemoved(
+                id = json.optString("id"),
                 timestampMillis = json.optLong("timestampMillis"),
             )
             "ping" -> ServerMessage.Ping(
